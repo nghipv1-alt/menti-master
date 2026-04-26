@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Menti Master Pro V44</title>
+    <style>
+        :root { --primary: #2ea043; --bg: #f6f8fa; --card-bg: #ffffff; --text-main: #1f2328; --text-q: #0969da; --border: #d0d7de; }
+        @media (prefers-color-scheme: dark) { :root { --bg: #0d1117; --card-bg: #161b22; --text-main: #e6edf3; --text-q: #79c0ff; --border: #30363d; } }
+        body { font-family: system-ui, -apple-system, sans-serif; background-color: var(--bg); color: var(--text-main); margin: 0; padding: 12px; line-height: 1.5; }
+        .header { text-align: center; margin-bottom: 10px; }
+        .header h2 { margin: 5px 0; font-size: 18px; color: var(--primary); text-transform: uppercase; }
+        .sticky-top { position: -webkit-sticky; position: sticky; top: 0; background: var(--bg); z-index: 100; padding-bottom: 10px; border-bottom: 1px solid var(--border); }
+        textarea { width: 100%; height: 80px; background: var(--card-bg); color: var(--text-main); border: 1px solid var(--border); border-radius: 8px; padding: 10px; box-sizing: border-box; font-size: 13px; margin: 10px 0; }
+        .btn-group { display: flex; gap: 10px; }
+        .btn { flex: 1; padding: 15px; border: none; border-radius: 8px; font-weight: bold; font-size: 16px; cursor: pointer; color: white; }
+        .card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 10px; padding: 15px; margin-bottom: 15px; box-shadow: 0 2px 5px rgba(0,0,0,0.05); }
+        .q-title { color: var(--text-q); font-weight: bold; font-size: 16px; display: block; margin-bottom: 10px; border-left: 4px solid var(--primary); padding-left: 8px; }
+        .ans-item { border-top: 1px solid var(--border); padding: 8px 0; display: flex; font-size: 14px; }
+        .ans-label { font-weight: bold; color: #f85149; margin-right: 10px; }
+        .btn-google { background-color: #4285F4; color: white; width: 100%; padding: 16px; border: none; border-radius: 8px; font-weight: bold; margin-top: 10px; cursor: pointer; font-size: 15px; }
+        .btn-google:active { background-color: #357ae8; transform: scale(0.98); }
+    </style>
+</head>
+<body>
+    <div class="header"><h2>MENTI MASTER PRO V44</h2></div>
+    <div class="sticky-top">
+        <textarea id="inp" placeholder="Dán mã Sources (F12) vào đây..."></textarea>
+        <div class="btn-group">
+            <button class="btn" style="background:var(--primary)" onclick="extractV44()">TRÍCH XUẤT</button>
+            <button class="btn" style="background:#da3633" onclick="location.reload()">LÀM MỚI</button>
+        </div>
+    </div>
+    <div id="result"></div>
+    <div class="footer" style="text-align:center; font-size:11px; color:#8b949e; margin-top:30px; padding-bottom: 20px;">Design by Mr Nghị</div>
+
+    <script>
+        function extractV44() {
+            var raw = document.getElementById('inp').value;
+            var out = document.getElementById('result');
+            if (!raw || raw.trim() === "") return;
+            
+            var text = raw.replace(/\\"/g, '"').replace(/\\\\/g, ' ');
+            text = text.replace(/\\u([\d\w]{4})/gi, (m, g) => String.fromCharCode(parseInt(g, 16)));
+
+            var slides = text.split('"slidePublicKey"');
+            var html = "";
+            var labels = ["A", "B", "C", "D", "E", "F"];
+
+            for (var i = 1; i < slides.length; i++) {
+                var block = slides[i];
+                var parts = block.split('"title":"');
+                if (parts.length < 2) continue;
+                
+                var qText = parts[1].split('"')[0].trim();
+
+                if (qText.toUpperCase().includes("CÂU")) {
+                    // Fix lỗi cụt câu hỏi
+                    if (parts[2] && parts[2].split('"')[0].length > 5 && !parts[2].toUpperCase().includes("CÂU")) {
+                        qText += " " + parts[2].split('"')[0].trim();
+                    }
+
+                    html += `<div class="card"><span class="q-title">${qText}</span>`;
+                    var answers = [];
+                    var searchData = qText + " ";
+
+                    for (var j = 2; j < parts.length; j++) {
+                        var aText = parts[j].split('"')[0].trim();
+                        if (aText !== qText && !qText.includes(aText) && !/staticContent|type|image|menti|quiz/i.test(aText)) {
+                            if (answers.indexOf(aText) === -1) {
+                                var cleanA = aText.replace(/^[A-F]\.\s+/, "");
+                                answers.push(cleanA);
+                            }
+                        }
+                        if (answers.length >= 6) break;
+                    }
+
+                    answers.forEach((ans, n) => {
+                        html += `<div class="ans-item"><span class="ans-label">${labels[n]}.</span><span>${ans}</span></div>`;
+                        searchData += labels[n] + ". " + ans + " ";
+                    });
+
+                    // Nút tìm kiếm tối ưu
+                    html += `<button class="btn-google" onclick="forceExternalSearch('${searchData.replace(/'/g, "\\'")}')">🔍 COPY & TÌM TRÊN CHROME</button></div>`;
+                }
+            }
+            out.innerHTML = html || "<p style='text-align:center;'>Không tìm thấy đề!</p>";
+            window.scrollTo(0, 0);
+        }
+
+        function forceExternalSearch(query) {
+            // 1. Thực hiện Copy vào bộ nhớ tạm
+            var dummy = document.createElement("textarea");
+            document.body.appendChild(dummy);
+            dummy.value = "Chuyên gia điện máy hãy chọn đáp án đúng nhất cho: " + query;
+            dummy.select();
+            document.execCommand("copy");
+            document.body.removeChild(dummy);
+
+            // 2. Ép mở trình duyệt ngoài bằng thẻ <a> ẩn
+            // Sử dụng target="_system" hoặc "_browser" là các từ khóa mạnh trong WebView
+            var fullUrl = 'https://www.google.com/search?q=' + encodeURIComponent(query);
+            var a = document.createElement('a');
+            a.href = fullUrl;
+            a.target = '_blank'; // Mở tab mới
+            a.rel = 'noopener noreferrer'; // Tăng cường bảo mật và tách biệt luồng xử lý
+            
+            // Một số trình đóng gói APK cần click thật sự
+            var clickEvent = new MouseEvent('click', {
+                'view': window,
+                'bubbles': true,
+                'cancelable': false
+            });
+            a.dispatchEvent(clickEvent);
+            
+            // Thông báo hỗ trợ người dùng
+            console.log("Đã copy và yêu cầu mở Chrome.");
+        }
+    </script>
+</body>
+</html>
